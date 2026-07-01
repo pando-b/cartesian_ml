@@ -91,8 +91,30 @@ frontends that lower to it and proven backends that execute it.
 
 6. **Compiles to the proven substrate.** DuckDB Spatial / PROJ / GDAL / H3. We
    do **not** reinvent computation. We are the typed, verifiable, agent-legible
-   *layer* over it, shipped as a core lib + an MCP server + (later) a surface
-   DSL.
+   *layer* over it, shipped as a core lib + a **CLI** + (later) a surface DSL.
+
+### Interface: CLI-first, MCP as a generated adapter
+
+The primary agent interface is a **command-line tool** over the serializable
+IR, not an MCP server. Rationale (agent-native, mid-2026):
+
+- Agents are already fluent in shells — zero protocol overhead; capability is
+  discovered on demand via `--help` instead of bloating context with tool
+  schemas.
+- Composability: `spatial typecheck plan.json | spatial cost | spatial run`
+  pipes into `jq`/`grep`/`git`/CI. MCP tools cannot compose with each other or
+  the Unix ecosystem.
+- Determinism & provenance: a CLI invocation is a reproducible, loggable,
+  diffable string — the provenance-DAG goal, for free.
+- Distribution: a binary with no server lifecycle is far easier to adopt (the
+  "gift to commons" goal).
+- Secrets flow cleanly through CLI patterns (`op run -- spatial …`); MCP secret
+  handling is murkier.
+
+**MCP is a thin, auto-generated adapter over the same CLI/IR** for hosts that
+only speak MCP (e.g. Claude Desktop) or want the tool surface declared up front.
+The CLI is the product; MCP is one transport. (This mirrors where CARTO and
+Mapbox actually landed — both ship a CLI *and* an MCP server.)
 
 ## Chosen direction (from three explored)
 
@@ -119,8 +141,10 @@ via MCP. Verifiability is the through-line; the IR is what makes this a
   LLM-legible errors and suggested fixes.
 - A **reference frontend** (embedded typed eDSL) that agents emit.
 - A **reference executor** over DuckDB Spatial + PROJ + H3 (GDAL for formats).
-- An **MCP server** exposing author → typecheck → cost-estimate → execute →
-  introspect as tools any agent can call.
+- A **CLI** exposing author → typecheck → cost-estimate → execute → introspect
+  as composable, pipeable subcommands — the primary agent interface.
+- A **generated MCP adapter** over that CLI/IR for hosts that require MCP
+  (thin, not the core).
 - A **conformance test suite** encoding the error classes eliminated, doubling
   as an agent-reliability benchmark.
 
@@ -174,8 +198,8 @@ via MCP. Verifiability is the through-line; the IR is what makes this a
 Recommended next steps:
 1. **Redirect first** if the north star (verifiability) or the C-spine/B-impl
    direction isn't right — this reframes the whole brief.
-2. `ce-plan` on the **v0 IR spec + typechecker + DuckDB executor + MCP server**
-   to turn this into an implementation-ready plan.
+2. `ce-plan` on the **v0 IR spec + typechecker + DuckDB executor + CLI**
+   (MCP adapter generated from it) to turn this into an implementation-ready plan.
 3. Prototype the **killer demo**: an agent given a deliberately CRS-broken
    spatial task, blocked at typecheck with a fix, then completing the analysis —
    side by side with a raw-Python agent that ships a silently-wrong map.
